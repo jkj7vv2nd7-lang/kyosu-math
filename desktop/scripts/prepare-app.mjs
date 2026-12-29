@@ -9,7 +9,8 @@ const repoRoot = path.dirname(desktopDir);
 const appDir = path.join(desktopDir, 'app');
 fs.mkdirSync(path.join(appDir, 'assets', 'katex', 'fonts'), { recursive: true });
 
-let html = fs.readFileSync(path.join(repoRoot, 'index.html'), 'utf8');
+// Windowsチェックアウトでは改行がCRLFになるため、置換前にLFへ正規化する
+let html = fs.readFileSync(path.join(repoRoot, 'index.html'), 'utf8').replace(/\r\n?/g, '\n');
 const replacements = [
   ['<script src="https://cdn.tailwindcss.com/3.4.17"></script>',
    '<link rel="stylesheet" href="assets/tailwind.css" />'],
