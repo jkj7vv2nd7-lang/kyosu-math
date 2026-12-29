@@ -1,0 +1,12 @@
+/* デスクトップ版追加UI（本体のデザインには触れない） */
+#kd-toolbar{display:flex;align-items:center;gap:4px}
+#kd-toolbar button{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.30);color:#fff;border-radius:999px;padding:6px 9px;font-size:12px;font-weight:700;cursor:pointer;line-height:1;white-space:nowrap}
+#kd-toolbar button:hover{background:rgba(255,255,255,.22)}
+#kd-toolbar .kd-label{font-weight:600}
+@media (max-width:1500px){#kd-toolbar .kd-label{display:none}#kd-toolbar button{padding:6px 7px}}
+@media print{
+  body.kd-print-book *{visibility:hidden !important}
+  body.kd-print-book #chapter-container,body.kd-print-book #chapter-container *{visibility:visible !important}
+  body.kd-print-book #chapter-container{position:absolute;left:0;top:0;width:100%;padding:0}
+  body.kd-print-book #chapter-container button,body.kd-print-book #chapter-container canvas{display:none !important}
+}

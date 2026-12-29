@@ -1,0 +1,85 @@
+{
+  "name": "kyosu-math-desktop",
+  "version": "1.1.0",
+  "description": "数の宇宙を旅する ― 中学生のための数学読本＆思考工房（デスクトップ版）",
+  "main": "electron/main.js",
+  "author": "Masanori Shimizu",
+  "license": "MIT",
+  "scripts": {
+    "prepare": "node scripts/prepare-app.mjs",
+    "build:css": "tailwindcss -c tailwind.config.js -i tailwind.input.css -o app/assets/tailwind.css --minify",
+    "start": "electron .",
+    "dist:linux": "electron-builder --linux AppImage deb --publish never",
+    "dist:win": "electron-builder --win nsis portable --publish never",
+    "dist:mac": "electron-builder --mac dmg --arm64 --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^24.13.3",
+    "png2icons": "^2.0.1",
+    "tailwindcss": "3.4.17",
+    "katex": "0.16.11",
+    "lucide": "0.460.0"
+  },
+  "build": {
+    "appId": "jp.shimizu.kyosu-math",
+    "productName": "数の宇宙を旅する",
+    "artifactName": "kyosu-math-${version}-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/**",
+      "app/**",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "../apple-touch-icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "artifactName": "kyosu-math-${version}-win-setup-${arch}.${ext}"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "icon": "../apple-touch-icon.png",
+      "category": "public.app-category.education",
+      "identity": null
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "icon": "../apple-touch-icon.png",
+      "category": "Education",
+      "maintainer": "Masanori Shimizu"
+    },
+    "deb": {
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0"
+      ]
+    },
+    "portable": {
+      "artifactName": "kyosu-math-${version}-win-portable-${arch}.${ext}"
+    }
+  },
+  "homepage": "https://jkj7vv2nd7-lang.github.io/kyosu-math/"
+}
