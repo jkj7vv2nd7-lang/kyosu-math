@@ -1458,7 +1458,9 @@
 
     // 読み上げ（不思議館の教訓を適用）:
     // ・対応言語の声を明示選択しないと英語音声で日本語を読む（iPhone/iPadでは付けない）
-    // ・Linuxデスクトップ版はOS側日本語読み上げ（Open JTalk等）を優先し、失敗時は内蔵の声へ
+    // ・Linuxデスクトップ版はOS側日本語読み上げ（Open JTalk等）を優先する
+    // ・経路は1つに固定する：話し始めた後の失敗で別経路へ切り替えると、速さ・声が
+    //   途中で変わって聞き取りにくくなるため、切り替えは話し始める前の失敗だけにする
     // ・idle時にcancelしない／割り込み時のみcancel＋250ms／参照保持／watchdogで代替へ
     let sofiaSpeakSeq = 0;
     try { window.speechSynthesis && window.speechSynthesis.getVoices(); } catch (_) {}
@@ -1493,6 +1495,7 @@
       const seq = ++sofiaSpeakSeq;
       const ss = ('speechSynthesis' in window) ? window.speechSynthesis : null;
       let nativeTried = false;
+      let routeStarted = false;
       const idleMsg = en ? 'The wise owl who thinks about "Why?" together with you' : '「なぜ？」を一緒に考える知恵のフクロウ';
       const fail = () => {
         if (seq !== sofiaSpeakSeq) return;
@@ -1511,6 +1514,7 @@
       };
       const started = () => {
         if (seq !== sofiaSpeakSeq) return;
+        routeStarted = true;
         sofiaSpeakUi(true);
         sofiaStatus(en ? 'Speaking...' : 'お話し中…');
       };
@@ -1520,7 +1524,11 @@
         try {
           return !!window.__kdDesktopSpeak(txt, lang, {
             onstart: started, onend: done,
-            onerror: () => { if (seq === sofiaSpeakSeq) (onError || fail)(); },
+            onerror: () => {
+              if (seq !== sofiaSpeakSeq) return;
+              if (routeStarted) { sofiaSpeakUi(false); sofiaStatus(idleMsg); return; }
+              (onError || fail)();
+            },
           });
         } catch (_) { return false; }
       };
@@ -1550,7 +1558,7 @@
           const u = new SpeechSynthesisUtterance(txt);
           u.lang = lang;
           u.volume = 1;
-          u.rate = en ? 1 : 0.92;
+          u.rate = 1;
           u.pitch = 1;
           if (!/iPhone|iPad|iPod/.test(navigator.userAgent || '')) {
             const cands = voices.filter(voiceMatches);
@@ -1573,7 +1581,13 @@
           const watchdog = setTimeout(() => {
             if (settled || seq !== sofiaSpeakSeq) return;
             settled = true;
-            if (!tryNative()) fail();
+            /* onstartが来なくても実際は話していることがある（Linux）。
+               内蔵の声を止めてから代替へ移り、二重に話さないようにする */
+            const wasSpeaking = ss.speaking || ss.pending;
+            if (wasSpeaking) { try { ss.cancel(); } catch (_) {} }
+            setTimeout(() => {
+              if (seq === sofiaSpeakSeq && !tryNative()) fail();
+            }, wasSpeaking ? 250 : 0);
           }, 3000);
           u.onstart = () => { settled = true; clearTimeout(watchdog); started(); };
           u.onend = () => { settled = true; clearTimeout(watchdog); done(); };
@@ -1581,6 +1595,7 @@
             settled = true; clearTimeout(watchdog);
             if (seq !== sofiaSpeakSeq) return;
             if (e && (e.error === 'interrupted' || e.error === 'canceled')) { sofiaSpeakUi(false); return; }
+            if (routeStarted) { sofiaSpeakUi(false); sofiaStatus(idleMsg); return; }
             if (!tryNative()) fail();
           };
           const speakNow = () => {
