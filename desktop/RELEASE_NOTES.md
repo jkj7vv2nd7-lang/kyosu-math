@@ -1,12 +1,13 @@
-# 『数の宇宙を旅する』デスクトップ版 v1.1.1
+# 『数の宇宙を旅する』デスクトップ版 v1.1.2
 
 Windows / Mac（Appleシリコン・Intel）/ Linux で使える、完全オフラインのデスクトップ版です。無料で公開しています。
 
 - Web版（無料）: https://jkj7vv2nd7-lang.github.io/kyosu-math/
 - 収録内容はWeb版と同じ全18章（日英切替）です。インターネット接続のない教室や移動中でも使えます。
 
-## v1.1.1 の修正
-- 読み上げの不具合を修正しました。Linux版で声が出ない／英語音声で日本語を読んで聞き取りにくい問題に対応し、Linuxでは日本語音声（Open JTalk等）を優先します。deb版では必要な音声部品が一緒に入ります（AppImage版で声が出ない場合は speech-dispatcher と espeak-ng、できれば Open JTalk 一式の導入が必要です）。
+## v1.1.2 の修正
+- 読み上げの速さが途中で変わり、遅く低い声になって聞き取りにくい問題を修正しました。読み上げの経路を1つに固定し（話し始めた後に別の声へ切り替えません）、速さ・高さを自然な値に戻しました。
+- Linux版では日本語音声（Open JTalk等）を優先します。deb版では必要な音声部品が一緒に入ります（AppImage版で声が出ない場合は speech-dispatcher と espeak-ng、できれば Open JTalk 一式の導入が必要です）。
 - 読み上げ中は赤い「■ 止める」ボタンで止められます。声が見つからない環境では画面に案内を表示します。
 
 ## デスクトップ版の機能
@@ -16,9 +17,9 @@ Windows / Mac（Appleシリコン・Intel）/ Linux で使える、完全オフ�
 - 表示中の章をPDFに保存
 
 ## ダウンロード
-- Windows: `kyosu-math-1.1.1-win-setup-x64.exe`（インストーラー）/ `kyosu-math-1.1.1-win-portable-x64.exe`（ポータブル）
-- Mac: `kyosu-math-1.1.1-mac-arm64.dmg`（Appleシリコン）/ `kyosu-math-1.1.1-mac-x64.dmg`（Intel）
-- Linux: `kyosu-math-1.1.1-linux-x86_64.AppImage` / `kyosu-math-1.1.1-linux-amd64.deb`
+- Windows: `kyosu-math-1.1.2-win-setup-x64.exe`（インストーラー）/ `kyosu-math-1.1.2-win-portable-x64.exe`（ポータブル）
+- Mac: `kyosu-math-1.1.2-mac-arm64.dmg`（Appleシリコン）/ `kyosu-math-1.1.2-mac-x64.dmg`（Intel）
+- Linux: `kyosu-math-1.1.2-linux-x86_64.AppImage` / `kyosu-math-1.1.2-linux-amd64.deb`
 
 ## 初回起動の警告について
 個人制作のためOSの署名を付けていません。初回起動時に警告が出ることがあります。
