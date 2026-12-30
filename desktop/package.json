@@ -1,6 +1,6 @@
 {
   "name": "kyosu-math-desktop",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "数の宇宙を旅する ― 中学生のための数学読本＆思考工房（デスクトップ版）",
   "main": "electron/main.js",
   "author": "Masanori Shimizu",
@@ -74,7 +74,13 @@
         "xdg-utils",
         "libatspi2.0-0",
         "libuuid1",
-        "libsecret-1-0"
+        "libsecret-1-0",
+        "speech-dispatcher",
+        "espeak-ng",
+        "open-jtalk",
+        "open-jtalk-mecab-naist-jdic",
+        "hts-voice-nitech-jp-atr503-m001",
+        "alsa-utils"
       ]
     },
     "portable": {

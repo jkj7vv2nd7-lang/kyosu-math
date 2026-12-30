@@ -139,6 +139,43 @@
     document.getElementById('kd-pdf').addEventListener('click', doPdf);
   }
 
+
+  /* --- 読み上げの代替（OSのコマンド経由）への橋渡し --- */
+  if (bridge && bridge.ttsSpeak) {
+    window.__kdTtsPlatform = bridge.platform || '';
+    var ttsCallbacks = null;
+    if (bridge.onTtsEnded) {
+      bridge.onTtsEnded(function (payload) {
+        var cb = ttsCallbacks;
+        ttsCallbacks = null;
+        if (!cb) return;
+        if (payload && payload.error) cb.onerror && cb.onerror(payload.error);
+        else cb.onend && cb.onend();
+      });
+    }
+    window.__kdDesktopSpeak = function (text, lang, callbacks) {
+      ttsCallbacks = callbacks || {};
+      bridge.ttsSpeak(text, lang).then(function (r) {
+        if (r && r.ok) {
+          if (ttsCallbacks && ttsCallbacks.onstart) ttsCallbacks.onstart();
+        } else {
+          var cb = ttsCallbacks;
+          ttsCallbacks = null;
+          if (cb && cb.onerror) cb.onerror((r && r.error) || 'tts-unavailable');
+        }
+      }).catch(function () {
+        var cb = ttsCallbacks;
+        ttsCallbacks = null;
+        if (cb && cb.onerror) cb.onerror('tts-unavailable');
+      });
+      return true;
+    };
+    window.__kdDesktopStop = function () {
+      ttsCallbacks = null;
+      if (bridge.ttsStop) bridge.ttsStop().catch(function () {});
+    };
+  }
+
   /* メニュー（Electron）からの操作 */
   window.__kd = { stepFont: stepFont, doExport: doExport, doImport: doImport, doPdf: doPdf };
 
