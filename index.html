@@ -485,6 +485,7 @@
         </div>
       </div>
       <div class="flex items-center gap-1">
+        <button id="btn-stop-voice" class="p-1.5 rounded text-white text-xs font-bold hidden" style="background:#dc2626" title="読み上げを止める">■ 止める</button>
         <button id="btn-toggle-voice" class="p-1.5 rounded bg-white/10 hover:bg-white/20 text-amber-300 text-xs" title="音声読み上げON/OFF">🔊</button>
         <button id="btn-close-partner" class="p-1 rounded hover:bg-white/10 text-blue-100">
           <i data-lucide="x" class="w-4 h-4"></i>
@@ -1399,15 +1400,20 @@
           [/\^2|²/g, ' squared'], [/\^3|³/g, ' cubed'],
           [/\\pi|π/g, ' pi '], [/\\times|×/g, ' times '], [/\\div|÷/g, ' divided by '],
           [/\\pm|±/g, ' plus or minus '], [/\\angle|∠/g, ' angle '], [/\\triangle|△/g, ' triangle '],
-          [/\\circ/g, ' degrees'], [/\\dots/g, ' and so on '], [/\\text\{([^}]*)\}/g, '$1'],
+          [/\^\\circ|\\circ|°/g, ' degrees'], [/\\dots/g, ' and so on '], [/\\text\{([^}]*)\}/g, '$1'],
           [/\\[a-zA-Z]+/g, ' ']
         ];
         enMap.forEach(([re, rep]) => { t = t.replace(re, rep); });
-        return t.replace(/\s+/g, ' ').trim();
+        t = t.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '')
+          .replace(/→/g, ' ').replace(/（/g, ', ').replace(/）/g, ', ')
+          .replace(/(\d),(\d)/g, '$1$2').replace(/\s+/g, ' ').trim();
+        return t;
       }
       const map = [
         [/\$\$/g, ''], [/\$/g, ''],
+        [/\\frac\{-b \\pm \\sqrt\{b\^2 - 4ac\}\}\{2a\}/g, '2エー分の、マイナスビープラスマイナス、ルート、ビーの2じょうマイナス4エーシー'],
         [/\\frac\{([^}]+)\}\{([^}]+)\}/g, '$2分の$1'],
+        [/\bax\b/g, 'エーエックス'], [/\bbx\b/g, 'ビーエックス'], [/4ac/g, '4エーシー'],
         [/\\sqrt\{([^}]+)\}/g, 'ルート$1'],
         [/√(\d+)/g, 'ルート$1'],
         [/x\^2|x²/g, 'エックスの2じょう'],
@@ -1417,6 +1423,8 @@
         [/i\^2|i²/g, 'アイの2じょう'],
         [/k\^2|k²/g, 'ケーの2じょう'],
         [/k\^3|k³/g, 'ケーの3じょう'],
+        [/\^\\circ|\\circ/g, '度'],
+        [/\\dots|\\ldots/g, 'など'],
         [/\\pi|π/g, 'パイ'],
         [/\\times|×/g, 'かける'],
         [/\\div|÷/g, 'わる'],
@@ -1433,33 +1441,160 @@
         [/1\/3/g, '3分の1'], [/1\/2/g, '2分の1'], [/1\/6/g, '6分の1']
       ];
       map.forEach(([re, rep]) => { t = t.replace(re, rep); });
-      return t.replace(/\s+/g, ' ').trim();
+      // 絵文字・記号・英略語は日本語音声（espeak系）で特に聞き取りにくいため読みに直す
+      t = t.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '')
+        .replace(/\\[a-zA-Z]+/g, ' ').replace(/[{}]/g, '')
+        .replace(/(\d)\^2/g, '$1の2じょう').replace(/\^2|²/g, 'の2じょう')
+        .replace(/\^3|³/g, 'の3じょう').replace(/_(\d)/g, '$1')
+        .replace(/3D/g, 'さんディー').replace(/\bAI\b/g, 'エーアイ')
+        .replace(/\bXP\b/g, 'エックスピー').replace(/STEP/g, 'ステップ')
+        .replace(/°/g, '度').replace(/＋/g, 'プラス').replace(/→/g, '、')
+        .replace(/[「」『』]/g, '').replace(/（/g, '、').replace(/）/g, '、')
+        .replace(/(\d),(\d)/g, '$1$2').replace(/(\d)\.(\d)/g, '$1点$2')
+        .replace(/(\d)-(\d)/g, '$1、$2').replace(/(\d)-(\d)/g, '$1、$2')
+        .replace(/、+/g, '、').replace(/\s+/g, ' ').trim();
+      return t;
     }
 
-    function speakAsSofia(text) {
-      if (!state.voiceEnabled || !('speechSynthesis' in window)) return;
+    // 読み上げ（不思議館の教訓を適用）:
+    // ・対応言語の声を明示選択しないと英語音声で日本語を読む（iPhone/iPadでは付けない）
+    // ・Linuxデスクトップ版はOS側日本語読み上げ（Open JTalk等）を優先し、失敗時は内蔵の声へ
+    // ・idle時にcancelしない／割り込み時のみcancel＋250ms／参照保持／watchdogで代替へ
+    let sofiaSpeakSeq = 0;
+    try { window.speechSynthesis && window.speechSynthesis.getVoices(); } catch (_) {}
+    function sofiaSpeakUi(on) {
+      const wrap = document.getElementById('drawer-sofia-wrap');
+      const hImg = document.getElementById('header-sofia-img');
+      const stopBtn = document.getElementById('btn-stop-voice');
+      if (wrap) wrap.classList.toggle('sofia-speaking', on);
+      if (hImg) hImg.classList.toggle('sofia-speaking', on);
+      if (stopBtn) stopBtn.classList.toggle('hidden', !on);
+    }
+    function sofiaStatus(msg) {
+      const stTxt = document.getElementById('sofia-status-text');
+      if (stTxt) stTxt.textContent = msg;
+    }
+    function stopSofiaSpeak() {
+      sofiaSpeakSeq++;
       try {
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(sanitizeForSpeech(typeof LANG !== 'undefined' && LANG === 'en' ? trStr(text) : text));
-        utter.lang = (typeof LANG !== 'undefined' && LANG === 'en') ? 'en-US' : 'ja-JP';
-        if (utter.lang === 'en-US') { const v = window.speechSynthesis.getVoices().find(v => /^en[-_]/i.test(v.lang)); if (v) utter.voice = v; }
-        utter.rate = 1.05;
-        utter.pitch = 1.1;
-        const wrap = document.getElementById('drawer-sofia-wrap');
-        const hImg = document.getElementById('header-sofia-img');
-        const stTxt = document.getElementById('sofia-status-text');
-        utter.onstart = () => {
-          if (wrap) wrap.classList.add('sofia-speaking');
-          if (hImg) hImg.classList.add('sofia-speaking');
-          if (stTxt) stTxt.textContent = (typeof LANG !== 'undefined' && LANG === 'en') ? 'Speaking...' : 'お話し中…';
-        };
-        utter.onend = utter.onerror = () => {
-          if (wrap) wrap.classList.remove('sofia-speaking');
-          if (hImg) hImg.classList.remove('sofia-speaking');
-          if (stTxt) stTxt.textContent = (typeof LANG !== 'undefined' && LANG === 'en') ? 'The wise owl who thinks about "Why?" together with you' : '「なぜ？」を一緒に考える知恵のフクロウ';
-        };
-        window.speechSynthesis.speak(utter);
-      } catch (e) {}
+        const ss = window.speechSynthesis;
+        if (ss && (ss.speaking || ss.pending || ss.paused)) ss.cancel();
+      } catch (_) {}
+      try { window.__kdDesktopStop && window.__kdDesktopStop(); } catch (_) {}
+      sofiaSpeakUi(false);
+    }
+    window.__kdStopSpeak = stopSofiaSpeak;
+    function speakAsSofia(text) {
+      if (!state.voiceEnabled) return;
+      const en = (typeof LANG !== 'undefined' && LANG === 'en');
+      const lang = en ? 'en-US' : 'ja-JP';
+      const txt = sanitizeForSpeech(en ? trStr(text) : text);
+      if (!txt) return;
+      const seq = ++sofiaSpeakSeq;
+      const ss = ('speechSynthesis' in window) ? window.speechSynthesis : null;
+      let nativeTried = false;
+      const idleMsg = en ? 'The wise owl who thinks about "Why?" together with you' : '「なぜ？」を一緒に考える知恵のフクロウ';
+      const fail = () => {
+        if (seq !== sofiaSpeakSeq) return;
+        sofiaSpeakUi(false);
+        const platform = window.__kdTtsPlatform || '';
+        sofiaStatus(en
+          ? 'No speech voice was found on this device, so read-aloud is unavailable here.'
+          : (platform === 'linux'
+            ? '読み上げの声が見つかりませんでした。Linuxでは日本語音声（Open JTalk等）が必要です（deb版では自動で入ります）。'
+            : '読み上げの声が見つかりませんでした。この端末・ブラウザでは音声読み上げが使えないようです。'));
+      };
+      const done = () => {
+        if (seq !== sofiaSpeakSeq) return;
+        sofiaSpeakUi(false);
+        sofiaStatus(idleMsg);
+      };
+      const started = () => {
+        if (seq !== sofiaSpeakSeq) return;
+        sofiaSpeakUi(true);
+        sofiaStatus(en ? 'Speaking...' : 'お話し中…');
+      };
+      const tryNative = (onError) => {
+        if (nativeTried || typeof window.__kdDesktopSpeak !== 'function') return false;
+        nativeTried = true;
+        try {
+          return !!window.__kdDesktopSpeak(txt, lang, {
+            onstart: started, onend: done,
+            onerror: () => { if (seq === sofiaSpeakSeq) (onError || fail)(); },
+          });
+        } catch (_) { return false; }
+      };
+      let voices = [];
+      try { voices = ss ? (ss.getVoices() || []) : []; } catch (_) {}
+      const short = lang.slice(0, 2);
+      const voiceMatches = (v) => {
+        const vl = (v.lang || '').toLowerCase().replace('_', '-');
+        const name = (v.name || '').toLowerCase();
+        return vl.startsWith(short) || (short === 'ja' && (vl.startsWith('jpn') || name.includes('japanese') || name.includes('日本')));
+      };
+      const hasVoice = voices.some(voiceMatches);
+      sofiaSpeakUi(true);
+      const preferNative = !en && window.__kdTtsPlatform === 'linux' &&
+        typeof window.__kdDesktopSpeak === 'function';
+      if (preferNative) {
+        if (tryNative(() => { if (hasVoice && ss) startWeb(); else fail(); })) return;
+      } else if (!ss || !hasVoice) {
+        if (tryNative()) return;
+        if (!ss) { fail(); return; }
+      }
+      startWeb();
+      function startWeb() {
+        try {
+          const wasBusy = ss.speaking || ss.pending;
+          if (wasBusy) ss.cancel();
+          const u = new SpeechSynthesisUtterance(txt);
+          u.lang = lang;
+          u.volume = 1;
+          u.rate = en ? 1 : 0.92;
+          u.pitch = 1;
+          if (!/iPhone|iPad|iPod/.test(navigator.userAgent || '')) {
+            const cands = voices.filter(voiceMatches);
+            if (cands.length) {
+              const score = (v) => {
+                const name = (v.name || '').toLowerCase();
+                let sc = 0;
+                if ((v.lang || '').toLowerCase().replace('_', '-') === lang.toLowerCase()) sc += 4;
+                if (/google|microsoft|kyoko|otoya|haruka|ichiro|sayaka|nanami|natural/.test(name)) sc += 3;
+                if (v.default) sc += 1;
+                if (/espeak/.test(name)) sc -= 2;
+                return sc;
+              };
+              cands.sort((a, b) => score(b) - score(a));
+              try { u.voice = cands[0]; } catch (_) {}
+            }
+          }
+          window.__kdUtterance = u;
+          let settled = false;
+          const watchdog = setTimeout(() => {
+            if (settled || seq !== sofiaSpeakSeq) return;
+            settled = true;
+            if (!tryNative()) fail();
+          }, 3000);
+          u.onstart = () => { settled = true; clearTimeout(watchdog); started(); };
+          u.onend = () => { settled = true; clearTimeout(watchdog); done(); };
+          u.onerror = (e) => {
+            settled = true; clearTimeout(watchdog);
+            if (seq !== sofiaSpeakSeq) return;
+            if (e && (e.error === 'interrupted' || e.error === 'canceled')) { sofiaSpeakUi(false); return; }
+            if (!tryNative()) fail();
+          };
+          const speakNow = () => {
+            if (seq !== sofiaSpeakSeq) return;
+            try {
+              ss.speak(u);
+              if (ss.paused) ss.resume();
+            } catch (_) { if (!tryNative()) fail(); }
+          };
+          if (wasBusy) setTimeout(speakNow, 250); else speakNow();
+        } catch (_) {
+          if (!tryNative()) fail();
+        }
+      }
     }
 
     // =========================================================================
@@ -2771,10 +2906,13 @@
         renderPartnerChat();
       });
       document.getElementById('btn-close-partner').addEventListener('click', () => document.getElementById('partner-drawer').classList.add('hidden'));
+      document.getElementById('btn-stop-voice').addEventListener('click', () => {
+        if (window.__kdStopSpeak) window.__kdStopSpeak();
+      });
       document.getElementById('btn-toggle-voice').addEventListener('click', (e) => {
         state.voiceEnabled = !state.voiceEnabled;
         e.currentTarget.textContent = state.voiceEnabled ? '🔊' : '🔇';
-        if (!state.voiceEnabled && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+        if (!state.voiceEnabled && window.__kdStopSpeak) window.__kdStopSpeak();
         showToast(state.voiceEnabled ? 'ソフィア先生の音声をオンにしました' : '音声をオフにしました');
       });
 
